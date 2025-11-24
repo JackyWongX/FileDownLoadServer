@@ -1,0 +1,469 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>内网文件下载 - 下载目录</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <style>
+    .upload-section {
+      background: #f8f9fa;
+      border: 2px dashed #dee2e6;
+      border-radius: 8px;
+      padding: 20px;
+      margin: 20px 0;
+      text-align: center;
+      transition: all 0.3s;
+    }
+    .upload-section.drag-over {
+      background: #e3f2fd;
+      border-color: #2196f3;
+      transform: scale(1.02);
+    }
+    .upload-section h3 {
+      margin: 0 0 15px 0;
+      color: #495057;
+    }
+    .upload-form {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      max-width: 500px;
+      margin: 0 auto;
+    }
+    .file-input-wrapper {
+      position: relative;
+      overflow: hidden;
+      display: inline-block;
+      width: 100%;
+    }
+    .file-input-wrapper input[type=file] {
+      position: absolute;
+      left: -9999px;
+    }
+    .file-input-label {
+      display: block;
+      padding: 12px 20px;
+      background: #007bff;
+      color: white;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    .file-input-label:hover {
+      background: #007bff;
+    }
+    .file-name {
+      margin-top: 10px;
+      color: #6c757d;
+      font-size: 14px;
+    }
+    .upload-btn {
+      padding: 12px 30px;
+      background: #28a745;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 16px;
+      transition: background 0.3s;
+    }
+    .upload-btn:hover {
+      background: #218838;
+    }
+    .upload-btn:disabled {
+      background: #6c757d;
+      cursor: not-allowed;
+    }
+    .progress-bar {
+      display: none;
+      width: 100%;
+      height: 20px;
+      background: #e9ecef;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: #007bff;
+      transition: width 0.3s;
+      text-align: center;
+      color: white;
+      font-size: 12px;
+      line-height: 20px;
+    }
+    .message {
+      padding: 10px;
+      border-radius: 4px;
+      margin-top: 10px;
+      display: none;
+    }
+    .message.success {
+      background: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+    .message.error {
+      background: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+    .allowed-types {
+      font-size: 12px;
+      color: #6c757d;
+      margin-top: 5px;
+    }
+    .drag-hint {
+      font-size: 14px;
+      color: #007bff;
+      margin-top: 10px;
+      font-weight: bold;
+    }
+    .path-hint {
+      background: #fff3cd;
+      border: 1px solid #ffc107;
+      border-radius: 4px;
+      padding: 8px 12px;
+      margin: 10px 0;
+      font-size: 13px;
+      color: #856404;
+    }
+    .path-hint code {
+      background: #fff;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-family: 'Consolas', 'Monaco', monospace;
+      color: #c7254e;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 上传区域 -->
+    <div class="upload-section" id="uploadSection">
+      <h3> 上传文件</h3>
+
+      <form class="upload-form" id="uploadForm">
+        <div class="file-input-wrapper">
+          <input type="file" id="fileInput" name="file" />
+          <label for="fileInput" class="file-input-label">
+             选择文件 (或拖拽文件到此处)
+          </label>
+          <div class="file-name" id="fileName">未选择文件</div>
+          <div class="allowed-types">支持所有文件类型</div>
+        </div>
+        <!-- 上传按钮已移除：通过选择文件或拖拽后自动上传 -->
+        <div class="progress-bar" id="progressBar">
+          <div class="progress-bar-fill" id="progressBarFill">0%</div>
+        </div>
+        <div class="message" id="message"></div>
+      </form>
+    </div>
+
+    <main>
+      <style>
+        .file-list { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        .file-list th, .file-list td { padding: 10px; border-bottom: 1px solid #e9ecef; text-align: left; }
+        .file-list th { background: #f7f7f7; font-weight: 600; }
+        .actions .btn { margin-right: 50px; }
+        .actions .btn:last-child { margin-right: 0; }
+        @media (max-width: 600px) {
+          .actions .btn { margin-right: 10px; }
+        }
+        .btn.danger { background: #dc3545; color: #fff; padding: 6px 10px; border-radius: 4px; text-decoration: none; border: none; cursor: pointer; }
+        .btn.primary { background: #007bff; color: #fff; padding: 6px 10px; border-radius: 4px; text-decoration: none; }
+        .btn { display: inline-block; }
+      </style>
+
+      <table class="file-list">
+        <thead>
+          <tr>
+            <th>名称</th>
+            <th>上传日期</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for e in entries %}
+            {% if e.is_dir %}
+              <tr data-type="dir" data-relpath="{{ e.relpath }}">
+                <td colspan="3">📁 <a href="/?path={{ e.relpath }}">{{ e.name }}</a></td>
+              </tr>
+            {% else %}
+              <tr data-type="file" data-relpath="{{ e.relpath }}">
+                <td>{{ e.name }}</td>
+                <td>{{ e.mtime }}</td>
+                <td class="actions">
+                  <button class="btn danger" data-delete="/delete/{{ e.relpath }}">删除</button>
+                  <a class="btn primary" href="/download/{{ e.relpath }}">下载</a>
+                </td>
+              </tr>
+            {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </main>
+
+    <footer class="footer">
+      <small>提示: 在手机上会显示更大、更易点击的按钮。</small>
+    </footer>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const fileName = document.getElementById('fileName');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const uploadForm = document.getElementById('uploadForm');
+    const uploadSection = document.getElementById('uploadSection');
+    const progressBar = document.getElementById('progressBar');
+    const progressBarFill = document.getElementById('progressBarFill');
+    const message = document.getElementById('message');
+
+    // 获取当前路径
+    const urlParams = new URLSearchParams(window.location.search);
+    const currentPath = urlParams.get('path') || '';
+
+    let isUploading = false;
+
+    // 处理文件选择
+    function handleFileSelect(file, autoUpload = false) {
+      if (!file) {
+        fileName.textContent = '未选择文件';
+        if (uploadBtn) uploadBtn.disabled = true;
+        return;
+      }
+
+      fileName.textContent = file.name + ' (' + formatFileSize(file.size) + ')';
+      if (uploadBtn) uploadBtn.disabled = false;
+      message.style.display = 'none';
+
+      // 如果是拖拽操作，自动上传
+      if (autoUpload && !isUploading) {
+        setTimeout(() => uploadFile(file), 100);
+      }
+    }
+
+    // 文件选择事件
+    // 选择文件后自动上传（移除手动 "开始上传" 按钮）
+    fileInput.addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      handleFileSelect(file, true);
+    });
+
+    // 拖拽事件
+    uploadSection.addEventListener('dragover', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      uploadSection.classList.add('drag-over');
+    });
+
+    uploadSection.addEventListener('dragleave', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      uploadSection.classList.remove('drag-over');
+    });
+
+    uploadSection.addEventListener('drop', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      uploadSection.classList.remove('drag-over');
+
+      const files = e.dataTransfer.files;
+      if (files.length > 0) {
+        const file = files[0];
+        // 手动设置文件到input
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(file);
+        fileInput.files = dataTransfer.files;
+
+        // 拖拽后自动上传
+        handleFileSelect(file, true);
+      }
+    });
+
+    // 表单提交事件
+    uploadForm.addEventListener('submit', async function(e) {
+      e.preventDefault();
+
+      const file = fileInput.files[0];
+      if (!file) {
+        showMessage('请选择文件', 'error');
+        return;
+      }
+
+      uploadFile(file);
+    });
+
+    // 上传文件函数
+    async function uploadFile(file) {
+      if (isUploading) {
+        showMessage('正在上传中，请稍候...', 'error');
+        return;
+      }
+
+      isUploading = true;
+
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('path', currentPath);
+
+      if (uploadBtn) uploadBtn.disabled = true;
+      progressBar.style.display = 'block';
+      message.style.display = 'none';
+
+      try {
+        const xhr = new XMLHttpRequest();
+
+        // 上传进度
+        xhr.upload.addEventListener('progress', function(e) {
+          if (e.lengthComputable) {
+            const percentComplete = Math.round((e.loaded / e.total) * 100);
+            progressBarFill.style.width = percentComplete + '%';
+            progressBarFill.textContent = percentComplete + '%';
+          }
+        });
+
+        // 上传完成
+        xhr.addEventListener('load', function() {
+          progressBar.style.display = 'none';
+          progressBarFill.style.width = '0%';
+          progressBarFill.textContent = '0%';
+          isUploading = false;
+
+            if (xhr.status === 200) {
+              const response = JSON.parse(xhr.responseText);
+              showMessage(response.message || '上传成功!', 'success');
+              fileInput.value = '';
+              fileName.textContent = '未选择文件';
+              if (uploadBtn) uploadBtn.disabled = true;
+
+              // 动态将新文件插入到文件列表顶部（目录行之后）
+              try {
+                const filename = response.filename || file.name;
+                // 构造相对路径并对每个片段进行编码，保持与服务器端一致的 relpath 格式
+                const rawPath = currentPath ? (currentPath + '/' + filename) : filename;
+                const relpathEncoded = rawPath.split('/').map(encodeURIComponent).join('/');
+                const mtimeStr = formatDateTime(new Date());
+                insertUploadedFileRow(filename, relpathEncoded, mtimeStr);
+              } catch (err) {
+                // 如果动态更新失败，回退为刷新页面保证一致性
+                console.error('动态插入文件行失败，回退刷新', err);
+                setTimeout(() => window.location.reload(), 1500);
+                return;
+              }
+
+            } else {
+              const response = JSON.parse(xhr.responseText);
+              showMessage(response.message || '上传失败', 'error');
+              if (uploadBtn) uploadBtn.disabled = false;
+            }
+        });
+
+        // 上传错误
+        xhr.addEventListener('error', function() {
+          progressBar.style.display = 'none';
+          showMessage('网络错误，上传失败', 'error');
+          if (uploadBtn) uploadBtn.disabled = false;
+          isUploading = false;
+        });
+
+        xhr.open('POST', '/upload');
+        xhr.send(formData);
+
+      } catch (error) {
+        progressBar.style.display = 'none';
+        showMessage('上传失败: ' + error.message, 'error');
+        if (uploadBtn) uploadBtn.disabled = false;
+        isUploading = false;
+      }
+    }
+
+    // 删除按钮处理（事件委托）
+    document.addEventListener('click', async function (e) {
+      const btn = e.target.closest && e.target.closest('button[data-delete]');
+      if (!btn) return;
+      const url = btn.getAttribute('data-delete');
+      if (!url) return;
+
+      const ok = confirm('确定要删除此文件吗？');
+      if (!ok) return;
+
+      try {
+        const resp = await fetch(url, { method: 'DELETE' });
+        const data = await resp.json();
+        if (resp.ok && data.success !== false) {
+          alert(data.message || '删除成功');
+          window.location.reload();
+        } else {
+          alert(data.message || '删除失败');
+        }
+      } catch (err) {
+        alert('删除请求失败: ' + err.message);
+      }
+    });
+
+    function showMessage(text, type) {
+      message.textContent = text;
+      message.className = 'message ' + type;
+      message.style.display = 'block';
+    }
+
+    function formatFileSize(bytes) {
+      const units = ['B', 'KB', 'MB', 'GB'];
+      let size = bytes;
+      let unitIndex = 0;
+      while (size >= 1024 && unitIndex < units.length - 1) {
+        size /= 1024;
+        unitIndex++;
+      }
+      return size.toFixed(1) + ' ' + units[unitIndex];
+    }
+
+    function formatDateTime(date) {
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // 在表格中插入/更新新上传的文件行，置于目录行之后（文件列表顶部）
+    function insertUploadedFileRow(filename, relpathEncoded, mtimeStr) {
+      const tbody = document.querySelector('.file-list tbody');
+      if (!tbody) return;
+
+      // 如果已存在相同 relpath 的行，则先移除
+      const existing = tbody.querySelector(`tr[data-relpath="${relpathEncoded}"]`);
+      if (existing) existing.remove();
+
+      const tr = document.createElement('tr');
+      tr.setAttribute('data-type', 'file');
+      tr.setAttribute('data-relpath', relpathEncoded);
+
+      tr.innerHTML = `
+        <td>${escapeHtml(filename)}</td>
+        <td>${escapeHtml(mtimeStr)}</td>
+        <td class="actions">
+          <button class="btn danger" data-delete="/delete/${relpathEncoded}">删除</button>
+          <a class="btn primary" href="/download/${relpathEncoded}">下载</a>
+        </td>
+      `;
+
+      // 找到第一个文件行，插入到其之前，这样新文件会位于文件列表顶部；如果没有文件行则追加到末尾
+      const firstFileRow = tbody.querySelector('tr[data-type="file"]');
+      if (firstFileRow) {
+        tbody.insertBefore(tr, firstFileRow);
+      } else {
+        tbody.appendChild(tr);
+      }
+    }
+  </script>
+</body>
+</html>

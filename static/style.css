@@ -1,0 +1,26 @@
+*{box-sizing:border-box}
+body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;line-height:1.4;color:#0f172a;background:#f7fafc;margin:0}
+.container{max-width:1000px;margin:28px auto;padding:18px}
+.header{display:flex;flex-direction:column;gap:6px}
+.header h1{margin:0;font-size:24px;color:#0b1220}
+.subtitle{margin:0;color:#475569}
+.breadcrumb{margin:12px 0;color:#334155;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.item{background:#fff;border-radius:8px;padding:12px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 1px 2px rgba(2,6,23,0.06)}
+.item.dir .icon{background:linear-gradient(135deg,#fef3c7,#fde68a)}
+.item.file .icon{background:linear-gradient(135deg,#e0f2fe,#bae6fd)}
+.meta{display:flex;gap:12px;align-items:center}
+.icon{width:52px;height:52px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:24px}
+.info .name{font-weight:600;color:#0f172a}
+.info .sub{font-size:12px;color:#64748b}
+.actions .btn{padding:8px 12px;border-radius:8px;text-decoration:none;color:#0b1220;border:1px solid #e2e8f0;background:#fff}
+.actions .btn.primary{background:#0ea5a4;color:#fff;border:0}
+.footer{margin-top:14px;color:#94a3b8;font-size:13px}
+
+/* Responsive tweaks for mobile */
+@media (max-width:600px){
+  .container{padding:12px;margin:10px}
+  .icon{width:46px;height:46px;font-size:20px}
+  .actions .btn{padding:12px 14px;border-radius:10px}
+  .grid{grid-template-columns:repeat(1,1fr)}
+}
